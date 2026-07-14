@@ -1,0 +1,22 @@
+# Backend
+backend/.gradle/
+backend/build/
+backend/gradle/
+
+# Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.local

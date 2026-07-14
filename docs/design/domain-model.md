@@ -21,6 +21,21 @@
 
 ---
 
+### Department（部署）
+
+| フィールド | 型 | 説明 |
+|-----------|-----|------|
+| id | Long | PK（自動採番） |
+| companyId | Long | FK → Company |
+| name | String | 部署名 |
+| parentId | Long | FK → Department（null = 最上位部署） |
+| active | boolean | 有効フラグ |
+| createdAt | LocalDateTime | 作成日時 |
+| updatedAt | LocalDateTime | 更新日時 |
+| version | Long | 楽観ロック |
+
+---
+
 ### Employee（社員）
 
 | フィールド | 型 | 説明 |
@@ -32,9 +47,12 @@
 | passwordHash | String | パスワードハッシュ（BCrypt） |
 | role | Role | ロール（SUPER_ADMIN / COMPANY_ADMIN / MANAGER / EMPLOYEE） |
 | companyId | Long | FK → Company |
+| departmentId | Long | FK → Department（null 許容 = 未配属） |
 | approverId | Long | FK → Employee（承認者。本人が設定） |
 | hireDate | LocalDate | 入社日 |
 | active | boolean | 有効フラグ |
+| loginFailureCount | int | ログイン失敗回数（デフォルト0） |
+| lockedUntil | LocalDateTime | アカウントロック解除日時（null = ロックなし） |
 | createdAt | LocalDateTime | 作成日時 |
 | updatedAt | LocalDateTime | 更新日時 |
 | version | Long | 楽観ロック |
@@ -108,7 +126,9 @@
 | approverId | Long | FK → Employee（承認者） |
 | type | ApplicationType | LEAVE / OVERTIME |
 | status | ApplicationStatus | PENDING / APPROVED / REJECTED |
-| targetDate | LocalDate | 対象日 |
+| startDate | LocalDate | 開始日 |
+| endDate | LocalDate | 終了日（単日の場合は startDate と同じ） |
+| halfDayType | HalfDayType | AM / PM / null（半休の場合のみ指定） |
 | leaveTypeId | Long | FK → LeaveType（休暇申請時のみ） |
 | overtimeMinutes | Integer | 残業申請時間（分。残業申請時のみ） |
 | reason | String | 申請理由 |
@@ -117,6 +137,11 @@
 | createdAt | LocalDateTime | 作成日時 |
 | updatedAt | LocalDateTime | 更新日時 |
 | version | Long | 楽観ロック |
+
+**設計判断**:
+- 複数日休暇: `startDate`〜`endDate` で期間指定。消化日数は営業日をカウント
+- 半休: `halfDayType` で AM/PM を区別。半休は必ず単日（startDate = endDate）
+- 残業申請: `startDate` = `endDate` = 対象日
 
 ---
 
@@ -139,6 +164,35 @@
 
 ---
 
+### DeviceToken（デバイストークン）
+
+プッシュ通知送信用のデバイス情報を管理する。
+
+| フィールド | 型 | 説明 |
+|-----------|-----|------|
+| id | Long | PK（自動採番） |
+| employeeId | Long | FK → Employee |
+| token | String | デバイストークン（FCM / APNs） |
+| platform | Platform | IOS / ANDROID |
+| active | boolean | 有効フラグ |
+| createdAt | LocalDateTime | 作成日時 |
+| updatedAt | LocalDateTime | 更新日時 |
+
+---
+
+### TokenBlacklist（トークンブラックリスト）
+
+ログアウト済み JWT を無効化するためのエントリ。
+
+| フィールド | 型 | 説明 |
+|-----------|-----|------|
+| id | Long | PK（自動採番） |
+| jti | String | JWT ID（UNIQUE） |
+| expiresAt | LocalDateTime | JWT の有効期限（この時刻以降に自動削除可能） |
+| createdAt | LocalDateTime | 作成日時 |
+
+---
+
 ## Value Object
 
 | VO | 用途 |
@@ -157,17 +211,23 @@
 | ApplicationType | LEAVE, OVERTIME |
 | ApplicationStatus | PENDING, APPROVED, REJECTED |
 | LeaveCategory | ANNUAL, HALF_DAY, SPECIAL |
+| HalfDayType | AM, PM |
+| Platform | IOS, ANDROID |
 
 ---
 
 ## ドメイン関連図
 
 ```
+Company 1──* Department
 Company 1──* Employee
 Company 1──* LeaveType
+Department 1──* Employee
+Department 0..1──* Department (parent)
 Employee 1──* Attendance
 Employee 1──* Application
 Employee 1──* LeaveBalance
+Employee 1──* DeviceToken
 Employee 1──1 Employee (approver)
 LeaveType 1──* LeaveBalance
 LeaveType 1──* Application (leave)
@@ -178,17 +238,20 @@ Employee 1──* MonthlyReport
 
 ## Service 一覧
 
-| Service | 責務 |
-|---------|------|
-| AttendanceService | 打刻（出勤/退勤）、打刻修正、日次勤怠取得 |
-| ApplicationService | 申請作成、承認/却下、申請一覧取得 |
-| LeaveService | 有給残高管理、自動付与、残高照会 |
-| OvertimeService | 残業計算、月次残業集計 |
-| ReportService | 月次集計、CSV/PDF 出力 |
-| CompanyService | 企業管理、勤務ルール設定 |
-| EmployeeService | 社員管理、ロール付与、承認者設定 |
-| AuthService | 認証（ログイン/ログアウト）、パスワード管理 |
-| DashboardService | ダッシュボード用集計データ取得 |
+| Service | 責務 | パッケージ |
+|---------|------|-----------|
+| AttendanceService | 打刻（出勤/退勤）、打刻修正、日次勤怠取得 | attendance/ |
+| OvertimeService | 残業計算、月次残業集計 | attendance/ |
+| ApplicationService | 申請作成、承認/却下、申請一覧取得 | application/ |
+| LeaveService | 有給残高管理、自動付与、残高照会、休暇種別 CRUD | leave/ |
+| ReportService | 月次集計、CSV/PDF 出力 | report/ |
+| CompanyService | 企業 CRUD、勤務ルール設定 | company/ |
+| DepartmentService | 部署 CRUD | company/ |
+| EmployeeService | 社員管理、ロール付与、承認者設定、パスワード変更 | employee/ |
+| AuthService | 認証（ログイン/ログアウト）、トークン無効化、ブルートフォース対策 | auth/ |
+| DashboardService | ダッシュボード用集計データ取得 | dashboard/ |
+| NotificationService | プッシュ通知送信、デバイストークン管理 | notification/ |
+| BatchService | 月次集計バッチ、有給自動付与バッチ | batch/ |
 
 ---
 
@@ -197,9 +260,12 @@ Employee 1──* MonthlyReport
 | Repository | 主なクエリ |
 |-----------|-----------|
 | CompanyRepository | findById, findAll |
-| EmployeeRepository | findById, findByEmail, findByCompanyId, findByApproverId |
+| DepartmentRepository | findByCompanyId, findById |
+| EmployeeRepository | findById, findByEmail, findByCompanyId, findByApproverId, findByDepartmentId |
 | AttendanceRepository | findByEmployeeIdAndWorkDate, findByEmployeeIdAndYearMonth |
 | ApplicationRepository | findByEmployeeId, findByApproverId, findByStatus |
 | LeaveTypeRepository | findByCompanyId, findByCategory |
 | LeaveBalanceRepository | findByEmployeeIdAndFiscalYear |
 | MonthlyReportRepository | findByEmployeeIdAndYearMonth, findByCompanyIdAndYearMonth |
+| DeviceTokenRepository | findByEmployeeId, findByToken |
+| TokenBlacklistRepository | existsByJti, deleteByExpiresAtBefore |

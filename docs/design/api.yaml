@@ -23,8 +23,12 @@ tags:
     description: ダッシュボード
   - name: companies
     description: 企業管理
+  - name: departments
+    description: 部署管理
   - name: employees
     description: 社員管理
+  - name: notifications
+    description: プッシュ通知
 
 paths:
   # ─── 認証 ───
@@ -350,6 +354,73 @@ paths:
                 items:
                   $ref: '#/components/schemas/LeaveTypeResponse'
 
+    post:
+      tags: [leaves]
+      summary: 休暇種別追加（企業管理者）
+      operationId: createLeaveType
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveTypeCreateRequest'
+      responses:
+        '201':
+          description: 休暇種別作成成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveTypeResponse'
+        '403':
+          description: 権限なし
+
+  /leaves/types/{id}:
+    put:
+      tags: [leaves]
+      summary: 休暇種別更新（企業管理者）
+      operationId: updateLeaveType
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveTypeCreateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveTypeResponse'
+
+    delete:
+      tags: [leaves]
+      summary: 休暇種別無効化（企業管理者）
+      operationId: deactivateLeaveType
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: 無効化成功
+
   # ─── レポート ───
   /reports/monthly:
     get:
@@ -429,6 +500,12 @@ paths:
           in: query
           schema:
             type: string
+        - name: departmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+          description: 部署フィルタ（省略時はロールに応じたデフォルトスコープ）
       responses:
         '200':
           description: ダッシュボードデータ
@@ -502,6 +579,149 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CompanyResponse'
+
+  # ─── 部署管理 ───
+  /departments:
+    get:
+      tags: [departments]
+      summary: 部署一覧
+      operationId: getDepartments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: companyId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 部署一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DepartmentResponse'
+
+    post:
+      tags: [departments]
+      summary: 部署追加（企業管理者）
+      operationId: createDepartment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentCreateRequest'
+      responses:
+        '201':
+          description: 部署作成成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+
+  /departments/{id}:
+    put:
+      tags: [departments]
+      summary: 部署更新（企業管理者）
+      operationId: updateDepartment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentCreateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+
+    delete:
+      tags: [departments]
+      summary: 部署無効化（企業管理者）
+      operationId: deactivateDepartment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: 無効化成功
+
+  # ─── プッシュ通知 ───
+  /notifications/devices:
+    post:
+      tags: [notifications]
+      summary: デバイストークン登録
+      operationId: registerDevice
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRequest'
+      responses:
+        '201':
+          description: トークン登録成功
+
+    delete:
+      tags: [notifications]
+      summary: デバイストークン削除
+      operationId: unregisterDevice
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRequest'
+      responses:
+        '204':
+          description: トークン削除成功
+
+  # ─── パスワード ───
+  /auth/password:
+    put:
+      tags: [auth]
+      summary: パスワード変更（本人）
+      operationId: changePassword
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+      responses:
+        '204':
+          description: パスワード変更成功
+        '400':
+          description: 現在のパスワードが不正
 
   # ─── 社員管理 ───
   /employees:
@@ -695,13 +915,21 @@ components:
     # ─── 申請 ───
     ApplicationCreateRequest:
       type: object
-      required: [type, targetDate]
+      required: [type, startDate, endDate]
       properties:
         type:
           $ref: '#/components/schemas/ApplicationType'
-        targetDate:
+        startDate:
           type: string
           format: date
+        endDate:
+          type: string
+          format: date
+          description: 単日の場合は startDate と同じ値
+        halfDayType:
+          type: string
+          enum: [AM, PM]
+          description: 半休の場合のみ指定（半休は必ず単日）
         leaveTypeId:
           type: integer
           format: int64
@@ -723,9 +951,15 @@ components:
           $ref: '#/components/schemas/ApplicationType'
         status:
           $ref: '#/components/schemas/ApplicationStatus'
-        targetDate:
+        startDate:
           type: string
           format: date
+        endDate:
+          type: string
+          format: date
+        halfDayType:
+          type: string
+          enum: [AM, PM]
         leaveTypeName:
           type: string
         overtimeMinutes:
@@ -939,6 +1173,11 @@ components:
           format: int64
         companyName:
           type: string
+        departmentId:
+          type: integer
+          format: int64
+        departmentName:
+          type: string
         approverName:
           type: string
         hireDate:
@@ -970,6 +1209,9 @@ components:
           type: string
           maxLength: 20
         companyId:
+          type: integer
+          format: int64
+        departmentId:
           type: integer
           format: int64
         name:
@@ -1004,6 +1246,73 @@ components:
         approverId:
           type: integer
           format: int64
+
+    # ─── 部署 ───
+    DepartmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        parentId:
+          type: integer
+          format: int64
+        companyId:
+          type: integer
+          format: int64
+
+    DepartmentCreateRequest:
+      type: object
+      required: [name, companyId]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        companyId:
+          type: integer
+          format: int64
+        parentId:
+          type: integer
+          format: int64
+
+    # ─── 休暇種別管理 ───
+    LeaveTypeCreateRequest:
+      type: object
+      required: [name, category]
+      properties:
+        name:
+          type: string
+          maxLength: 50
+        category:
+          type: string
+          enum: [ANNUAL, HALF_DAY, SPECIAL]
+        paidFlag:
+          type: boolean
+          default: true
+
+    # ─── プッシュ通知 ───
+    DeviceTokenRequest:
+      type: object
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+        platform:
+          type: string
+          enum: [IOS, ANDROID]
+
+    # ─── パスワード変更 ───
+    PasswordChangeRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
 
     # ─── 共通エラー ───
     ErrorResponse:

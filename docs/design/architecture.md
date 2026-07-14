@@ -22,10 +22,15 @@ com.example.attendance
 ├── auth/                 # 認証（Controller, Service, JWT）
 ├── company/              # 企業管理
 │   ├── Company.java          (Entity)
+│   ├── Department.java       (Entity)
 │   ├── CompanyRepository.java
+│   ├── DepartmentRepository.java
 │   ├── CompanyService.java   (interface)
 │   ├── CompanyServiceImpl.java
+│   ├── DepartmentService.java (interface)
+│   ├── DepartmentServiceImpl.java
 │   ├── CompanyController.java
+│   ├── DepartmentController.java
 │   └── dto/
 ├── employee/             # 社員管理
 │   ├── Employee.java
@@ -69,9 +74,20 @@ com.example.attendance
 │   ├── DashboardServiceImpl.java
 │   ├── DashboardController.java
 │   └── dto/
+├── notification/         # プッシュ通知
+│   ├── DeviceToken.java      (Entity)
+│   ├── DeviceTokenRepository.java
+│   ├── NotificationService.java (interface)
+│   ├── NotificationServiceImpl.java
+│   ├── NotificationController.java
+│   └── dto/
+├── batch/                # バッチ処理
+│   ├── MonthlyReportBatch.java
+│   ├── LeaveGrantBatch.java
+│   └── TokenCleanupBatch.java
 └── common/               # 横断的関心事
     ├── exception/            (例外ハンドラー)
-    ├── security/             (JWT フィルター等)
+    ├── security/             (JWT フィルター等、TokenBlacklist)
     └── vo/                   (Value Object)
 ```
 
@@ -140,23 +156,36 @@ Login → JWT 発行 → リクエストごとに Authorization: Bearer <token>
 ### JWT
 
 - 署名: HS256
-- ペイロード: employeeId, email, role, companyId
+- ペイロード: employeeId, email, role, companyId, jti（JWT ID）
 - 有効期限: 24時間
 - リフレッシュトークン: なし（シンプル構成。必要になったら追加）
+- ログアウト時: `jti` を `token_blacklist` テーブルに登録し、以降のリクエストで拒否
+
+### ブルートフォース対策
+
+- ログイン失敗時: `login_failure_count` をインクリメント
+- 5回連続失敗: アカウントを15分間ロック（`locked_until` を設定）
+- ログイン成功時: `login_failure_count` をリセット
+- ロック中のログイン試行: 401 + 「アカウントがロックされています」メッセージ
 
 ### 権限制御
 
 | エンドポイント | SUPER_ADMIN | COMPANY_ADMIN | MANAGER | EMPLOYEE |
 |--------------|:-----------:|:------------:|:-------:|:--------:|
 | 企業管理 | o | - | - | - |
+| 部署管理 | o | o (自社) | - | - |
 | 勤務ルール設定 | o | o (自社) | - | - |
 | 社員管理 | o | o (自社) | - | - |
 | ロール付与 | o | o (MANAGER以下) | - | - |
-| ダッシュボード | o (全社) | o (自社) | o (配下) | - |
-| レポート出力 | o (全社) | o (自社) | o (配下) | o (自分) |
+| 休暇種別管理 | o | o (自社) | - | - |
+| ダッシュボード | o (全社) | o (自社) | o (配下/部署) | - |
+| レポート出力 | o (全社) | o (自社) | o (配下/部署) | o (自分) |
 | 打刻 | o | o | o | o |
 | 申請作成 | o | o | o | o |
-| 申請承認 | - | - | o (承認者) | - |
+| 申請承認 | o (承認者) | o (承認者) | o (承認者) | - |
+| パスワード変更 | o (自分) | o (自分) | o (自分) | o (自分) |
+
+**承認の権限**: ロールではなく `approverId` で制御。承認者に設定された社員のみ承認可能（ロール不問）。
 
 ---
 
@@ -191,6 +220,18 @@ Login → JWT 発行 → リクエストごとに Authorization: Bearer <token>
 - ページネーション: 一覧 API は `Page` で返す（デフォルト20件）
 - N+1 対策: `@EntityGraph` / `JOIN FETCH` を必要に応じて使用
 - 月次集計: バッチで事前計算し `monthly_reports` に保存
+- ダッシュボード: `monthly_reports` テーブルの事前集計データを活用（リアルタイム全件集計を避ける）
+
+### バッチ処理
+
+Spring の `@Scheduled` を使用（Spring Batch は過剰なため不使用）。
+
+| バッチ | スケジュール | 処理内容 |
+|--------|------------|----------|
+| 月次集計 | 毎月1日 AM 2:00 | 前月の勤怠データを集計し `monthly_reports` に保存 |
+| 有給自動付与 | 毎日 AM 3:00 | 入社日基準で付与対象の社員に有給を付与 |
+| トークンクリーンアップ | 毎日 AM 4:00 | 期限切れの `token_blacklist` レコードを削除 |
+| 打刻忘れ通知 | 毎日 PM 10:00 | 当日未退勤の社員にプッシュ通知送信 |
 
 ### データ保持
 
@@ -221,5 +262,8 @@ Login → JWT 発行 → リクエストごとに Authorization: Bearer <token>
 | ダッシュボード | /dashboard | MANAGER+ | KPI・アラート表示 |
 | レポート | /reports | MANAGER+ | 月次集計・CSV/PDF出力 |
 | 社員管理 | /employees | ADMIN+ | 社員一覧・登録・ロール変更 |
+| 部署管理 | /settings/departments | ADMIN+ | 部署追加・編集 |
 | 企業管理 | /settings/companies | SUPER_ADMIN | 企業追加 |
 | 勤務ルール | /settings/work-rules | ADMIN+ | コアタイム・所定労働時間設定 |
+| 休暇種別管理 | /settings/leave-types | ADMIN+ | 休暇種別追加・編集 |
+| パスワード変更 | /settings/password | 全員 | パスワード変更 |

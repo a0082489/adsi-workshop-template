@@ -43,13 +43,15 @@ Phase D（統合）         │
 | A | Unit 0: 共通基盤 | 2人共同 | なし | 最初に完了 |
 | B | Unit 1: 出退勤打刻 | 開発者A | Unit 0 | 並列 |
 | B | Unit 2: 休暇・申請・承認 | 開発者B | Unit 0 | 並列 |
-| C | Unit 3: 月次集計・レポート | 開発者A | Unit 1 | Unit 1 完了後 |
+| C | Unit 3: 月次集計・レポート | 開発者A | Unit 1, **Unit 2** | Unit 1,2 完了後 |
 | C | Unit 4: ダッシュボード | 開発者B | Unit 1, 2 | Unit 1,2 完了後 |
-| D | Unit 5: 統合テスト | 2人共同 | 全 Unit | 最後 |
+| D | Unit 5: 統合テスト・通知 | 2人共同 | 全 Unit | 最後 |
 
 ## 並行実装のポイント
 
 - **Unit 0 で Entity・Repository・Service interface を全て定義する**ため、Unit 1/2 は互いに依存しない
 - Unit 1 は `Attendance` ドメイン、Unit 2 は `Application` + `Leave` ドメインに閉じる
 - Phase C の Unit 3/4 は集計なので、打刻・申請データが揃っていないと意味を持たない
+- **Unit 3 は Unit 2 にもデータ依存あり**（有給消化日数の集計に承認済み申請データが必要）
+- Unit 5 でプッシュ通知基盤（デバイストークン管理・通知バッチ）を統合する
 - フロントエンドは各 Unit 内で対応する画面を一緒に実装する（バックエンド先行 → フロント後追い）
