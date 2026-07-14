@@ -59,6 +59,9 @@
 | POST | /api/v1/applications/{id}/reject | 却下 |
 | GET | /api/v1/leaves/balance | 有給残高照会 |
 | GET | /api/v1/leaves/types | 休暇種別一覧 |
+| POST | /api/v1/leaves/types | 休暇種別追加（ADMIN+） |
+| PUT | /api/v1/leaves/types/{id} | 休暇種別更新（ADMIN+） |
+| DELETE | /api/v1/leaves/types/{id} | 休暇種別無効化（ADMIN+） |
 | GET | /api/v1/employees | 社員一覧 |
 | POST | /api/v1/employees | 社員登録 |
 | GET | /api/v1/employees/{id} | 社員詳細 |
@@ -69,7 +72,9 @@
 
 ### 申請
 - 休暇申請時: `leaveTypeId` 必須、有給は残高チェック
-- 残業申請時: `overtimeMinutes` 必須
+- 複数日休暇: `startDate`〜`endDate` で期間指定。消化日数は営業日をカウント
+- 半休: `halfDayType`（AM/PM）を指定。半休は必ず単日（startDate = endDate）
+- 残業申請時: `overtimeMinutes` 必須、startDate = endDate = 対象日
 - 承認者が未設定の場合は申請不可（先に承認者を設定する）
 
 ### 承認

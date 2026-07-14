@@ -66,6 +66,23 @@ Flyway マイグレーションで管理する。DDL は `src/main/resources/db/
 
 ## テーブル定義
 
+### departments
+
+| カラム | 型 | 制約 | 説明 |
+|--------|-----|------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | |
+| company_id | BIGINT | FK → companies.id, NOT NULL | |
+| name | VARCHAR(100) | NOT NULL | 部署名 |
+| parent_id | BIGINT | FK → departments.id, NULL | 親部署（NULL = 最上位） |
+| active | BOOLEAN | NOT NULL, DEFAULT TRUE | |
+| created_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP | |
+| updated_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP ON UPDATE | |
+| version | BIGINT | NOT NULL, DEFAULT 0 | 楽観ロック |
+
+**UNIQUE制約**: (company_id, name)
+
+---
+
 ### companies
 
 | カラム | 型 | 制約 | 説明 |
@@ -90,6 +107,7 @@ Flyway マイグレーションで管理する。DDL は `src/main/resources/db/
 | id | BIGINT | PK, AUTO_INCREMENT | |
 | employee_code | VARCHAR(20) | NOT NULL | 社員コード |
 | company_id | BIGINT | FK → companies.id, NOT NULL | |
+| department_id | BIGINT | FK → departments.id, NULL | 所属部署（NULL = 未配属） |
 | name | VARCHAR(100) | NOT NULL | 氏名 |
 | email | VARCHAR(255) | UNIQUE, NOT NULL | ログインID |
 | password_hash | VARCHAR(255) | NOT NULL | BCryptハッシュ |
@@ -97,6 +115,8 @@ Flyway マイグレーションで管理する。DDL は `src/main/resources/db/
 | approver_id | BIGINT | FK → employees.id, NULL | 承認者 |
 | hire_date | DATE | NOT NULL | 入社日 |
 | active | BOOLEAN | NOT NULL, DEFAULT TRUE | |
+| login_failure_count | INTEGER | NOT NULL, DEFAULT 0 | ログイン失敗回数 |
+| locked_until | TIMESTAMP | NULL | アカウントロック解除日時 |
 | created_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP | |
 | updated_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP ON UPDATE | |
 | version | BIGINT | NOT NULL, DEFAULT 0 | |
@@ -167,7 +187,9 @@ Flyway マイグレーションで管理する。DDL は `src/main/resources/db/
 | approver_id | BIGINT | FK → employees.id, NOT NULL | 承認者 |
 | type | VARCHAR(20) | NOT NULL | LEAVE / OVERTIME |
 | status | VARCHAR(20) | NOT NULL, DEFAULT 'PENDING' | PENDING / APPROVED / REJECTED |
-| target_date | DATE | NOT NULL | 対象日 |
+| start_date | DATE | NOT NULL | 開始日 |
+| end_date | DATE | NOT NULL | 終了日（単日の場合は start_date と同じ） |
+| half_day_type | VARCHAR(10) | NULL | AM / PM（半休の場合のみ） |
 | leave_type_id | BIGINT | FK → leave_types.id, NULL | 休暇申請時 |
 | overtime_minutes | INTEGER | NULL | 残業申請時（分） |
 | reason | VARCHAR(500) | NULL | 申請理由 |
@@ -176,6 +198,8 @@ Flyway マイグレーションで管理する。DDL は `src/main/resources/db/
 | created_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP | |
 | updated_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP ON UPDATE | |
 | version | BIGINT | NOT NULL, DEFAULT 0 | |
+
+**CHECK制約**: half_day_type IS NULL OR (start_date = end_date)
 
 ---
 
@@ -198,17 +222,47 @@ Flyway マイグレーションで管理する。DDL は `src/main/resources/db/
 
 ---
 
+### device_tokens
+
+| カラム | 型 | 制約 | 説明 |
+|--------|-----|------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | |
+| employee_id | BIGINT | FK → employees.id, NOT NULL | |
+| token | VARCHAR(512) | UNIQUE, NOT NULL | FCM/APNs デバイストークン |
+| platform | VARCHAR(10) | NOT NULL | IOS / ANDROID |
+| active | BOOLEAN | NOT NULL, DEFAULT TRUE | |
+| created_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP | |
+| updated_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP ON UPDATE | |
+
+---
+
+### token_blacklist
+
+| カラム | 型 | 制約 | 説明 |
+|--------|-----|------|------|
+| id | BIGINT | PK, AUTO_INCREMENT | |
+| jti | VARCHAR(255) | UNIQUE, NOT NULL | JWT ID |
+| expires_at | TIMESTAMP | NOT NULL | JWT の有効期限（期限後に削除可能） |
+| created_at | TIMESTAMP | NOT NULL, DEFAULT CURRENT_TIMESTAMP | |
+
+---
+
 ## インデックス
 
 | テーブル | インデックス | カラム |
 |---------|------------|--------|
+| departments | idx_dept_company | company_id |
 | employees | idx_emp_company | company_id |
+| employees | idx_emp_department | department_id |
 | employees | idx_emp_email | email |
 | attendances | idx_att_emp_date | employee_id, work_date |
 | applications | idx_app_approver_status | approver_id, status |
 | applications | idx_app_employee | employee_id |
+| applications | idx_app_start_date | employee_id, start_date |
 | leave_balances | idx_lb_emp_year | employee_id, fiscal_year |
 | monthly_reports | idx_mr_emp_month | employee_id, year_month |
+| device_tokens | idx_dt_employee | employee_id |
+| token_blacklist | idx_tb_expires | expires_at |
 
 ---
 
