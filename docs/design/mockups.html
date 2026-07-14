@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>勤怠管理システム - 画面モックアップ</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif; background: #f5f7fa; color: #1a202c; }
+
+/* Navigation */
+.nav { position: fixed; top: 0; left: 0; right: 0; background: #1e40af; color: white; padding: 12px 24px; display: flex; gap: 12px; z-index: 100; flex-wrap: wrap; align-items: center; }
+.nav-title { font-weight: 700; font-size: 14px; margin-right: 16px; }
+.nav button { background: rgba(255,255,255,0.15); border: none; color: white; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.nav button:hover, .nav button.active { background: rgba(255,255,255,0.3); }
+
+/* Screen container */
+.screen { display: none; padding: 80px 24px 24px; max-width: 1200px; margin: 0 auto; }
+.screen.active { display: block; }
+.screen-title { font-size: 24px; font-weight: 700; margin-bottom: 24px; color: #1e293b; }
+
+/* Cards */
+.card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); padding: 24px; margin-bottom: 20px; }
+.card-header { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #334155; }
+
+/* KPI tiles */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.kpi-tile { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.kpi-label { font-size: 12px; color: #64748b; margin-bottom: 4px; }
+.kpi-value { font-size: 28px; font-weight: 700; color: #1e40af; }
+.kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; padding: 10px 12px; background: #f8fafc; color: #64748b; font-weight: 500; border-bottom: 1px solid #e2e8f0; }
+td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+tr:hover td { background: #f8fafc; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; border: none; font-size: 13px; font-weight: 500; cursor: pointer; }
+.btn-primary { background: #1e40af; color: white; }
+.btn-success { background: #059669; color: white; }
+.btn-danger { background: #dc2626; color: white; }
+.btn-outline { background: transparent; border: 1px solid #cbd5e1; color: #475569; }
+.btn-lg { padding: 16px 40px; font-size: 18px; border-radius: 12px; }
+
+/* Form */
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 13px; font-weight: 500; color: #475569; margin-bottom: 6px; }
+.form-input { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; }
+.form-input:focus { outline: none; border-color: #1e40af; box-shadow: 0 0 0 3px rgba(30,64,175,0.1); }
+
+/* Badge */
+.badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.badge-pending { background: #fef3c7; color: #92400e; }
+.badge-approved { background: #d1fae5; color: #065f46; }
+.badge-rejected { background: #fee2e2; color: #991b1b; }
+.badge-role { background: #e0e7ff; color: #3730a3; }
+
+/* Clock area */
+.clock-area { text-align: center; padding: 40px; }
+.clock-time { font-size: 64px; font-weight: 300; color: #1e293b; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.clock-date { font-size: 16px; color: #64748b; margin-bottom: 32px; }
+.clock-status { font-size: 14px; color: #059669; margin-top: 16px; font-weight: 500; }
+.clock-buttons { display: flex; gap: 16px; justify-content: center; }
+
+/* Sidebar layout */
+.layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 60px); }
+.sidebar { background: white; border-right: 1px solid #e2e8f0; padding: 20px 0; position: fixed; top: 52px; left: 0; bottom: 0; width: 240px; overflow-y: auto; }
+.sidebar-item { display: flex; align-items: center; gap: 10px; padding: 10px 20px; font-size: 14px; color: #475569; cursor: pointer; }
+.sidebar-item:hover { background: #f8fafc; }
+.sidebar-item.active { background: #eff6ff; color: #1e40af; font-weight: 500; border-right: 3px solid #1e40af; }
+.sidebar-section { padding: 8px 20px; font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; margin-top: 16px; }
+.main-content { margin-left: 240px; padding: 24px; }
+
+/* Alert */
+.alert { padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.alert-warning { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.alert-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+
+/* Login */
+.login-container { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); }
+.login-card { background: white; border-radius: 16px; padding: 48px; width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.login-logo { text-align: center; margin-bottom: 32px; }
+.login-logo h1 { font-size: 20px; color: #1e40af; }
+.login-logo p { font-size: 13px; color: #64748b; margin-top: 4px; }
+
+/* Chart mock */
+.chart-bar { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 0 8px; }
+.chart-bar-item { flex: 1; background: #3b82f6; border-radius: 4px 4px 0 0; position: relative; transition: background 0.2s; }
+.chart-bar-item:hover { background: #1e40af; }
+.chart-bar-label { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #64748b; white-space: nowrap; }
+
+/* Pagination */
+.pagination { display: flex; gap: 4px; margin-top: 16px; justify-content: center; }
+.page-btn { width: 32px; height: 32px; border: 1px solid #e2e8f0; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; background: white; }
+.page-btn.active { background: #1e40af; color: white; border-color: #1e40af; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <span class="nav-title">画面モックアップ</span>
+  <button class="active" onclick="showScreen('login')">ログイン</button>
+  <button onclick="showScreen('attendance')">打刻</button>
+  <button onclick="showScreen('attendance-list')">勤怠一覧</button>
+  <button onclick="showScreen('applications')">申請一覧</button>
+  <button onclick="showScreen('application-new')">申請作成</button>
+  <button onclick="showScreen('approval')">承認</button>
+  <button onclick="showScreen('leave')">有給残高</button>
+  <button onclick="showScreen('dashboard')">ダッシュボード</button>
+  <button onclick="showScreen('reports')">レポート</button>
+  <button onclick="showScreen('employees')">社員管理</button>
+  <button onclick="showScreen('settings')">企業設定</button>
+</div>
+
+<!-- ===== ログイン画面 ===== -->
+<div class="screen active" id="screen-login">
+  <div class="login-container" style="min-height: calc(100vh - 60px); margin: -80px -24px -24px;">
+    <div class="login-card">
+      <div class="login-logo">
+        <h1>勤怠管理システム</h1>
+        <p>ホールディングス向け統合勤怠管理</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">メールアドレス</label>
+        <input class="form-input" type="email" placeholder="tanaka@example.com" value="tanaka@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">パスワード</label>
+        <input class="form-input" type="password" placeholder="••••••••" value="password123">
+      </div>
+      <button class="btn btn-primary" style="width:100%; justify-content:center; padding:12px; margin-top:8px; font-size:15px;">ログイン</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 打刻画面 ===== -->
+<div class="screen" id="screen-attendance">
+  <div class="screen-title">出退勤打刻</div>
+  <div class="card">
+    <div class="clock-area">
+      <div class="clock-time" id="clock">09:00:32</div>
+      <div class="clock-date">2026年7月14日（火）</div>
+      <div class="clock-buttons">
+        <button class="btn btn-primary btn-lg">出勤</button>
+        <button class="btn btn-outline btn-lg" style="opacity:0.5;">退勤</button>
+      </div>
+      <div class="clock-status">本日未打刻</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">今週の勤怠</div>
+    <table>
+      <thead>
+        <tr><th>日付</th><th>出勤</th><th>退勤</th><th>実働</th><th>状態</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>7/14 (火)</td><td>—</td><td>—</td><td>—</td><td><span class="badge badge-pending">未打刻</span></td></tr>
+        <tr><td>7/13 (月)</td><td>09:02</td><td>18:15</td><td>8h13m</td><td><span class="badge badge-approved">完了</span></td></tr>
+        <tr><td>7/11 (金)</td><td>08:55</td><td>18:30</td><td>8h35m</td><td><span class="badge badge-approved">完了</span></td></tr>
+        <tr><td>7/10 (木)</td><td>09:10</td><td>19:45</td><td>9h35m</td><td><span class="badge badge-approved">完了</span></td></tr>
+        <tr><td>7/9 (水)</td><td>09:00</td><td>18:00</td><td>8h00m</td><td><span class="badge badge-approved">完了</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== 勤怠一覧画面 ===== -->
+<div class="screen" id="screen-attendance-list">
+  <div class="screen-title">月次勤怠一覧</div>
+  <div class="card" style="padding:12px 24px; display:flex; align-items:center; gap:16px;">
+    <label class="form-label" style="margin:0;">対象月:</label>
+    <input class="form-input" type="month" value="2026-07" style="width:200px;">
+    <button class="btn btn-primary">表示</button>
+  </div>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>日付</th><th>曜日</th><th>出勤</th><th>退勤</th><th>実働</th><th>残業</th><th>修正</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>7/1</td><td>火</td><td>09:00</td><td>18:05</td><td>8h05m</td><td>0h05m</td><td>—</td></tr>
+        <tr><td>7/2</td><td>水</td><td>08:50</td><td>18:30</td><td>8h40m</td><td>0h40m</td><td>—</td></tr>
+        <tr><td>7/3</td><td>木</td><td>09:05</td><td>20:00</td><td>9h55m</td><td>1h55m</td><td>—</td></tr>
+        <tr><td>7/4</td><td>金</td><td>09:00</td><td>18:00</td><td>8h00m</td><td>—</td><td>—</td></tr>
+        <tr style="background:#f8fafc;"><td>7/5</td><td>土</td><td colspan="5" style="color:#94a3b8;">休日</td></tr>
+        <tr style="background:#f8fafc;"><td>7/6</td><td>日</td><td colspan="5" style="color:#94a3b8;">休日</td></tr>
+        <tr><td>7/7</td><td>月</td><td>08:58</td><td>18:20</td><td>8h22m</td><td>0h22m</td><td>—</td></tr>
+        <tr><td>7/8</td><td>火</td><td>09:02</td><td>18:45</td><td>8h43m</td><td>0h43m</td><td>—</td></tr>
+        <tr><td>7/9</td><td>水</td><td>09:00</td><td>18:00</td><td>8h00m</td><td>—</td><td>—</td></tr>
+        <tr><td>7/10</td><td>木</td><td>09:10</td><td>19:45</td><td>9h35m</td><td>1h35m</td><td>—</td></tr>
+        <tr><td>7/11</td><td>金</td><td>08:55</td><td>18:30</td><td>8h35m</td><td>0h35m</td><td>—</td></tr>
+        <tr><td>7/13</td><td>月</td><td>09:02</td><td>18:15</td><td>8h13m</td><td>0h13m</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; display:flex; gap:24px; font-size:13px; color:#475569;">
+      <span><strong>出勤日数:</strong> 9日</span>
+      <span><strong>総労働:</strong> 77h53m</span>
+      <span><strong>残業合計:</strong> 5h53m</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 申請一覧 ===== -->
+<div class="screen" id="screen-applications">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+    <div class="screen-title" style="margin-bottom:0;">申請一覧</div>
+    <button class="btn btn-primary" onclick="showScreen('application-new')">+ 新規申請</button>
+  </div>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>申請日</th><th>種別</th><th>対象日</th><th>詳細</th><th>ステータス</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>2026/07/10</td><td>休暇</td><td>2026/07/18</td><td>有給休暇</td>
+          <td><span class="badge badge-pending">承認待ち</span></td>
+        </tr>
+        <tr>
+          <td>2026/07/03</td><td>残業</td><td>2026/07/03</td><td>120分</td>
+          <td><span class="badge badge-approved">承認済み</span></td>
+        </tr>
+        <tr>
+          <td>2026/06/25</td><td>休暇</td><td>2026/07/01</td><td>半休（午前）</td>
+          <td><span class="badge badge-rejected">却下</span></td>
+        </tr>
+        <tr>
+          <td>2026/06/20</td><td>休暇</td><td>2026/06/27</td><td>有給休暇</td>
+          <td><span class="badge badge-approved">承認済み</span></td>
+        </tr>
+        <tr>
+          <td>2026/06/15</td><td>残業</td><td>2026/06/15</td><td>60分</td>
+          <td><span class="badge badge-approved">承認済み</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="pagination">
+      <span class="page-btn active">1</span>
+      <span class="page-btn">2</span>
+      <span class="page-btn">3</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 申請作成 ===== -->
+<div class="screen" id="screen-application-new">
+  <div class="screen-title">申請作成</div>
+  <div class="card" style="max-width:600px;">
+    <div class="form-group">
+      <label class="form-label">申請種別</label>
+      <select class="form-input">
+        <option>休暇申請</option>
+        <option>残業申請</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">対象日</label>
+      <input class="form-input" type="date" value="2026-07-18">
+    </div>
+    <div class="form-group">
+      <label class="form-label">休暇種別</label>
+      <select class="form-input">
+        <option>有給休暇（年次）</option>
+        <option>半休（午前）</option>
+        <option>半休（午後）</option>
+        <option>慶弔休暇</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">理由</label>
+      <textarea class="form-input" rows="3" placeholder="申請理由を入力してください">私用のため</textarea>
+    </div>
+    <div style="display:flex; gap:12px; margin-top:24px;">
+      <button class="btn btn-primary">申請する</button>
+      <button class="btn btn-outline" onclick="showScreen('applications')">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 承認一覧 ===== -->
+<div class="screen" id="screen-approval">
+  <div class="screen-title">承認待ち申請</div>
+  <div class="alert alert-info">3件の承認待ち申請があります。</div>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>申請者</th><th>種別</th><th>対象日</th><th>詳細</th><th>申請日</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>田中太郎</td><td>休暇</td><td>2026/07/18</td><td>有給休暇</td><td>2026/07/10</td>
+          <td>
+            <button class="btn btn-success" style="padding:4px 10px; font-size:12px;">承認</button>
+            <button class="btn btn-danger" style="padding:4px 10px; font-size:12px;">却下</button>
+          </td>
+        </tr>
+        <tr>
+          <td>鈴木花子</td><td>残業</td><td>2026/07/12</td><td>90分</td><td>2026/07/12</td>
+          <td>
+            <button class="btn btn-success" style="padding:4px 10px; font-size:12px;">承認</button>
+            <button class="btn btn-danger" style="padding:4px 10px; font-size:12px;">却下</button>
+          </td>
+        </tr>
+        <tr>
+          <td>佐藤健一</td><td>休暇</td><td>2026/07/21-22</td><td>有給休暇</td><td>2026/07/11</td>
+          <td>
+            <button class="btn btn-success" style="padding:4px 10px; font-size:12px;">承認</button>
+            <button class="btn btn-danger" style="padding:4px 10px; font-size:12px;">却下</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== 有給残高 ===== -->
+<div class="screen" id="screen-leave">
+  <div class="screen-title">有給残高</div>
+  <div class="kpi-grid">
+    <div class="kpi-tile">
+      <div class="kpi-label">年次有給休暇</div>
+      <div class="kpi-value">12.0<span style="font-size:14px; color:#64748b;"> / 20.0日</span></div>
+      <div class="kpi-sub">残り 12.0 日</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kpi-label">半休（午前）</div>
+      <div class="kpi-value">2.0<span style="font-size:14px; color:#64748b;"> / 4.0日</span></div>
+      <div class="kpi-sub">残り 2.0 日</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kpi-label">慶弔休暇</div>
+      <div class="kpi-value">5.0<span style="font-size:14px; color:#64748b;"> / 5.0日</span></div>
+      <div class="kpi-sub">残り 5.0 日</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">2026年度 有給取得履歴</div>
+    <table>
+      <thead>
+        <tr><th>取得日</th><th>休暇種別</th><th>日数</th><th>ステータス</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>2026/06/27</td><td>有給休暇</td><td>1.0</td><td><span class="badge badge-approved">承認済み</span></td></tr>
+        <tr><td>2026/05/12</td><td>有給休暇</td><td>1.0</td><td><span class="badge badge-approved">承認済み</span></td></tr>
+        <tr><td>2026/04/28-30</td><td>有給休暇</td><td>3.0</td><td><span class="badge badge-approved">承認済み</span></td></tr>
+        <tr><td>2026/04/15</td><td>半休（午前）</td><td>0.5</td><td><span class="badge badge-approved">承認済み</span></td></tr>
+        <tr><td>2026/04/01</td><td>有給休暇</td><td>1.0</td><td><span class="badge badge-approved">承認済み</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== ダッシュボード ===== -->
+<div class="screen" id="screen-dashboard">
+  <div class="screen-title">ダッシュボード</div>
+  <div class="kpi-grid">
+    <div class="kpi-tile">
+      <div class="kpi-label">出勤率</div>
+      <div class="kpi-value">96.2%</div>
+      <div class="kpi-sub">前月比 +1.3%</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kpi-label">平均残業時間</div>
+      <div class="kpi-value">18.5h</div>
+      <div class="kpi-sub">前月比 -2.1h</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kpi-label">有給消化率</div>
+      <div class="kpi-value">42.0%</div>
+      <div class="kpi-sub">目標 70%</div>
+    </div>
+    <div class="kpi-tile">
+      <div class="kpi-label">承認待ち</div>
+      <div class="kpi-value" style="color:#dc2626;">3件</div>
+      <div class="kpi-sub">対応をお願いします</div>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+    <div class="card">
+      <div class="card-header">残業時間推移（月別）</div>
+      <div class="chart-bar" style="margin-bottom:28px;">
+        <div class="chart-bar-item" style="height:45%;"><span class="chart-bar-label">2月</span></div>
+        <div class="chart-bar-item" style="height:60%;"><span class="chart-bar-label">3月</span></div>
+        <div class="chart-bar-item" style="height:75%;"><span class="chart-bar-label">4月</span></div>
+        <div class="chart-bar-item" style="height:55%;"><span class="chart-bar-label">5月</span></div>
+        <div class="chart-bar-item" style="height:50%;"><span class="chart-bar-label">6月</span></div>
+        <div class="chart-bar-item" style="height:40%; background:#60a5fa;"><span class="chart-bar-label">7月</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">アラート</div>
+      <div class="alert alert-warning">佐藤健一: 今月の残業が45時間を超えています</div>
+      <div class="alert alert-warning">山田次郎: 有給消化率が20%未満です（年度残り6ヶ月）</div>
+      <div class="alert alert-info">鈴木花子: コアタイム外の出勤が3日連続しています</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== レポート ===== -->
+<div class="screen" id="screen-reports">
+  <div class="screen-title">月次レポート</div>
+  <div class="card" style="padding:12px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+    <label class="form-label" style="margin:0;">対象月:</label>
+    <input class="form-input" type="month" value="2026-06" style="width:180px;">
+    <label class="form-label" style="margin:0;">範囲:</label>
+    <select class="form-input" style="width:150px;">
+      <option>部署全体</option>
+      <option>個人</option>
+      <option>全社</option>
+    </select>
+    <button class="btn btn-primary">表示</button>
+    <button class="btn btn-outline">CSV出力</button>
+    <button class="btn btn-outline">PDF出力</button>
+  </div>
+  <div class="card">
+    <div class="card-header">2026年6月 月次集計（部署: 開発1課）</div>
+    <table>
+      <thead>
+        <tr><th>社員名</th><th>出勤日数</th><th>総労働時間</th><th>残業時間</th><th>有給取得</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>田中太郎</td><td>21</td><td>178h30m</td><td>10h30m</td><td>1.0日</td></tr>
+        <tr><td>鈴木花子</td><td>20</td><td>172h15m</td><td>12h15m</td><td>2.0日</td></tr>
+        <tr><td>佐藤健一</td><td>22</td><td>198h45m</td><td>30h45m</td><td>0日</td></tr>
+        <tr><td>山田次郎</td><td>19</td><td>155h00m</td><td>3h00m</td><td>3.0日</td></tr>
+        <tr><td>伊藤美咲</td><td>21</td><td>169h30m</td><td>1h30m</td><td>1.0日</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; display:flex; gap:24px; font-size:13px; color:#475569;">
+      <span><strong>平均出勤:</strong> 20.6日</span>
+      <span><strong>平均残業:</strong> 11h36m</span>
+      <span><strong>平均有給取得:</strong> 1.4日</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 社員管理 ===== -->
+<div class="screen" id="screen-employees">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+    <div class="screen-title" style="margin-bottom:0;">社員管理</div>
+    <button class="btn btn-primary">+ 社員登録</button>
+  </div>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>社員コード</th><th>氏名</th><th>メール</th><th>ロール</th><th>入社日</th><th>状態</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>EMP001</td><td>田中太郎</td><td>tanaka@example.com</td>
+          <td><span class="badge badge-role">MANAGER</span></td>
+          <td>2020/04/01</td><td><span class="badge badge-approved">有効</span></td>
+        </tr>
+        <tr>
+          <td>EMP002</td><td>鈴木花子</td><td>suzuki@example.com</td>
+          <td><span class="badge badge-role">EMPLOYEE</span></td>
+          <td>2021/04/01</td><td><span class="badge badge-approved">有効</span></td>
+        </tr>
+        <tr>
+          <td>EMP003</td><td>佐藤健一</td><td>sato@example.com</td>
+          <td><span class="badge badge-role">EMPLOYEE</span></td>
+          <td>2022/10/01</td><td><span class="badge badge-approved">有効</span></td>
+        </tr>
+        <tr>
+          <td>EMP004</td><td>山田次郎</td><td>yamada@example.com</td>
+          <td><span class="badge badge-role">EMPLOYEE</span></td>
+          <td>2023/04/01</td><td><span class="badge badge-approved">有効</span></td>
+        </tr>
+        <tr>
+          <td>EMP005</td><td>伊藤美咲</td><td>ito@example.com</td>
+          <td><span class="badge badge-role">EMPLOYEE</span></td>
+          <td>2024/04/01</td><td><span class="badge badge-approved">有効</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="pagination">
+      <span class="page-btn active">1</span>
+      <span class="page-btn">2</span>
+      <span class="page-btn">3</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 企業設定 ===== -->
+<div class="screen" id="screen-settings">
+  <div class="screen-title">勤務ルール設定</div>
+  <div class="card" style="max-width:600px;">
+    <div class="card-header">株式会社サンプル — 勤務ルール</div>
+    <div class="form-group">
+      <label class="form-label">コアタイム開始</label>
+      <input class="form-input" type="time" value="10:00">
+    </div>
+    <div class="form-group">
+      <label class="form-label">コアタイム終了</label>
+      <input class="form-input" type="time" value="15:00">
+    </div>
+    <div class="form-group">
+      <label class="form-label">所定労働時間</label>
+      <input class="form-input" type="number" value="8.0" step="0.5">
+    </div>
+    <div class="form-group">
+      <label class="form-label">休憩時間</label>
+      <input class="form-input" type="number" value="1.0" step="0.5">
+    </div>
+    <div class="form-group">
+      <label class="form-label">残業計算ルール</label>
+      <select class="form-input">
+        <option>所定労働時間超過分を残業とする</option>
+        <option>法定労働時間(8h)超過分を残業とする</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" style="margin-top:16px;">保存</button>
+  </div>
+</div>
+
+<script>
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// Live clock
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const s = String(now.getSeconds()).padStart(2, '0');
+  const el = document.getElementById('clock');
+  if (el) el.textContent = h + ':' + m + ':' + s;
+}
+setInterval(updateClock, 1000);
+updateClock();
+</script>
+</body>
+</html>

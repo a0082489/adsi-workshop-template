@@ -1,0 +1,1039 @@
+openapi: 3.0.3
+info:
+  title: 勤怠管理システム API
+  description: ホールディングス向け勤怠管理システムの REST API
+  version: 1.0.0
+
+servers:
+  - url: /api/v1
+    description: API ベースパス
+
+tags:
+  - name: auth
+    description: 認証
+  - name: attendance
+    description: 出退勤打刻
+  - name: applications
+    description: 申請（休暇・残業）
+  - name: leaves
+    description: 休暇管理
+  - name: reports
+    description: 月次集計・レポート
+  - name: dashboard
+    description: ダッシュボード
+  - name: companies
+    description: 企業管理
+  - name: employees
+    description: 社員管理
+
+paths:
+  # ─── 認証 ───
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: ログイン
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: ログイン成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: ログアウト
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: ログアウト成功
+
+  # ─── 出退勤打刻 ───
+  /attendance/clock-in:
+    post:
+      tags: [attendance]
+      summary: 出勤打刻
+      operationId: clockIn
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 打刻成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceResponse'
+        '409':
+          description: 既に出勤済み
+
+  /attendance/clock-out:
+    post:
+      tags: [attendance]
+      summary: 退勤打刻
+      operationId: clockOut
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 打刻成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceResponse'
+        '400':
+          description: 出勤打刻がない
+
+  /attendance/{date}:
+    get:
+      tags: [attendance]
+      summary: 指定日の勤怠取得
+      operationId: getAttendance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 勤怠データ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceResponse'
+        '404':
+          description: 打刻データなし
+
+    put:
+      tags: [attendance]
+      summary: 打刻修正
+      operationId: modifyAttendance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceModifyRequest'
+      responses:
+        '200':
+          description: 修正成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceResponse'
+
+  /attendance:
+    get:
+      tags: [attendance]
+      summary: 月次勤怠一覧取得
+      operationId: getMonthlyAttendance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            example: '2026-07'
+        - name: employeeId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+          description: 管理者/マネージャーが他社員を指定する場合
+      responses:
+        '200':
+          description: 月次勤怠一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttendanceResponse'
+
+  # ─── 申請 ───
+  /applications:
+    post:
+      tags: [applications]
+      summary: 申請作成（休暇・残業）
+      operationId: createApplication
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreateRequest'
+      responses:
+        '201':
+          description: 申請作成成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+    get:
+      tags: [applications]
+      summary: 自分の申請一覧
+      operationId: getMyApplications
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApplicationStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 申請一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedApplicationResponse'
+
+  /applications/pending:
+    get:
+      tags: [applications]
+      summary: 承認待ち申請一覧（承認者向け）
+      operationId: getPendingApplications
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 承認待ち一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedApplicationResponse'
+
+  /applications/{id}/approve:
+    post:
+      tags: [applications]
+      summary: 申請承認
+      operationId: approveApplication
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 承認成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '403':
+          description: 権限なし
+        '404':
+          description: 申請が見つからない
+
+  /applications/{id}/reject:
+    post:
+      tags: [applications]
+      summary: 申請却下
+      operationId: rejectApplication
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+      responses:
+        '200':
+          description: 却下成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+
+  # ─── 休暇 ───
+  /leaves/balance:
+    get:
+      tags: [leaves]
+      summary: 有給残高照会
+      operationId: getLeaveBalance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fiscalYear
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 残高一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeaveBalanceResponse'
+
+  /leaves/types:
+    get:
+      tags: [leaves]
+      summary: 利用可能な休暇種別一覧
+      operationId: getLeaveTypes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 休暇種別一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeaveTypeResponse'
+
+  # ─── レポート ───
+  /reports/monthly:
+    get:
+      tags: [reports]
+      summary: 月次集計取得
+      operationId: getMonthlyReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: employeeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 月次集計
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReportResponse'
+
+  /reports/monthly/export:
+    get:
+      tags: [reports]
+      summary: 月次レポート出力（CSV/PDF）
+      operationId: exportMonthlyReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [csv, pdf]
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [individual, department, company]
+        - name: employeeId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: ファイルダウンロード
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
+  # ─── ダッシュボード ───
+  /dashboard:
+    get:
+      tags: [dashboard]
+      summary: ダッシュボードデータ取得
+      operationId: getDashboard
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: yearMonth
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ダッシュボードデータ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+
+  # ─── 企業管理 ───
+  /companies:
+    get:
+      tags: [companies]
+      summary: 企業一覧（スーパー管理者）
+      operationId: getCompanies
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 企業一覧
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CompanyResponse'
+
+    post:
+      tags: [companies]
+      summary: 企業登録（スーパー管理者）
+      operationId: createCompany
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyCreateRequest'
+      responses:
+        '201':
+          description: 企業登録成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyResponse'
+
+  /companies/{id}/work-rules:
+    put:
+      tags: [companies]
+      summary: 勤務ルール更新（企業管理者）
+      operationId: updateWorkRules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkRulesUpdateRequest'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyResponse'
+
+  # ─── 社員管理 ───
+  /employees:
+    get:
+      tags: [employees]
+      summary: 社員一覧
+      operationId: getEmployees
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: companyId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 社員一覧
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedEmployeeResponse'
+
+    post:
+      tags: [employees]
+      summary: 社員登録
+      operationId: createEmployee
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeCreateRequest'
+      responses:
+        '201':
+          description: 登録成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeResponse'
+
+  /employees/{id}:
+    get:
+      tags: [employees]
+      summary: 社員詳細取得
+      operationId: getEmployee
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 社員詳細
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeResponse'
+
+  /employees/{id}/role:
+    put:
+      tags: [employees]
+      summary: ロール変更
+      operationId: updateRole
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdateRequest'
+      responses:
+        '200':
+          description: ロール変更成功
+
+  /employees/me/approver:
+    put:
+      tags: [employees]
+      summary: 承認者設定（本人）
+      operationId: updateApprover
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproverUpdateRequest'
+      responses:
+        '200':
+          description: 承認者設定成功
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: 認証エラー
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    ValidationError:
+      description: バリデーションエラー
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+
+  schemas:
+    # ─── 認証 ───
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        employee:
+          $ref: '#/components/schemas/EmployeeResponse'
+
+    # ─── 勤怠 ───
+    AttendanceResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workDate:
+          type: string
+          format: date
+        clockIn:
+          type: string
+          format: date-time
+        clockOut:
+          type: string
+          format: date-time
+        workingMinutes:
+          type: integer
+        modified:
+          type: boolean
+
+    AttendanceModifyRequest:
+      type: object
+      required: [clockIn]
+      properties:
+        clockIn:
+          type: string
+          format: date-time
+        clockOut:
+          type: string
+          format: date-time
+
+    # ─── 申請 ───
+    ApplicationCreateRequest:
+      type: object
+      required: [type, targetDate]
+      properties:
+        type:
+          $ref: '#/components/schemas/ApplicationType'
+        targetDate:
+          type: string
+          format: date
+        leaveTypeId:
+          type: integer
+          format: int64
+        overtimeMinutes:
+          type: integer
+        reason:
+          type: string
+          maxLength: 500
+
+    ApplicationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        employeeName:
+          type: string
+        type:
+          $ref: '#/components/schemas/ApplicationType'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        targetDate:
+          type: string
+          format: date
+        leaveTypeName:
+          type: string
+        overtimeMinutes:
+          type: integer
+        reason:
+          type: string
+        rejectionReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+
+    PagedApplicationResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationResponse'
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer
+
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+
+    ApplicationType:
+      type: string
+      enum: [LEAVE, OVERTIME]
+
+    ApplicationStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+
+    # ─── 休暇 ───
+    LeaveTypeResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        category:
+          type: string
+          enum: [ANNUAL, HALF_DAY, SPECIAL]
+        paidFlag:
+          type: boolean
+
+    LeaveBalanceResponse:
+      type: object
+      properties:
+        leaveTypeName:
+          type: string
+        fiscalYear:
+          type: integer
+        grantedDays:
+          type: number
+        usedDays:
+          type: number
+        remainingDays:
+          type: number
+
+    # ─── レポート ───
+    MonthlyReportResponse:
+      type: object
+      properties:
+        employeeName:
+          type: string
+        yearMonth:
+          type: string
+        workingDays:
+          type: integer
+        totalWorkingHours:
+          type: number
+        overtimeHours:
+          type: number
+        leaveDaysTaken:
+          type: number
+
+    # ─── ダッシュボード ───
+    DashboardResponse:
+      type: object
+      properties:
+        attendanceRate:
+          type: number
+          description: 出勤率（%）
+        avgOvertimeHours:
+          type: number
+          description: 平均残業時間
+        leaveUsageRate:
+          type: number
+          description: 有給消化率（%）
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertItem'
+        overtimeTrend:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendItem'
+
+    AlertItem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [EXCESSIVE_OVERTIME, LOW_LEAVE_USAGE]
+        employeeName:
+          type: string
+        message:
+          type: string
+
+    TrendItem:
+      type: object
+      properties:
+        yearMonth:
+          type: string
+        value:
+          type: number
+
+    # ─── 企業 ───
+    CompanyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        coreTimeStart:
+          type: string
+          format: time
+        coreTimeEnd:
+          type: string
+          format: time
+        standardWorkingHours:
+          type: number
+        breakHours:
+          type: number
+
+    CompanyCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        coreTimeStart:
+          type: string
+          format: time
+        coreTimeEnd:
+          type: string
+          format: time
+        standardWorkingHours:
+          type: number
+          default: 8.0
+        breakHours:
+          type: number
+          default: 1.0
+
+    WorkRulesUpdateRequest:
+      type: object
+      properties:
+        coreTimeStart:
+          type: string
+          format: time
+        coreTimeEnd:
+          type: string
+          format: time
+        standardWorkingHours:
+          type: number
+        breakHours:
+          type: number
+        overtimeCalcRule:
+          type: string
+          description: 残業計算ルール（JSON）
+
+    # ─── 社員 ───
+    EmployeeResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        employeeCode:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [SUPER_ADMIN, COMPANY_ADMIN, MANAGER, EMPLOYEE]
+        companyId:
+          type: integer
+          format: int64
+        companyName:
+          type: string
+        approverName:
+          type: string
+        hireDate:
+          type: string
+          format: date
+
+    PagedEmployeeResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmployeeResponse'
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer
+
+    EmployeeCreateRequest:
+      type: object
+      required: [employeeCode, companyId, name, email, password, hireDate]
+      properties:
+        employeeCode:
+          type: string
+          maxLength: 20
+        companyId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum: [COMPANY_ADMIN, MANAGER, EMPLOYEE]
+          default: EMPLOYEE
+        hireDate:
+          type: string
+          format: date
+
+    RoleUpdateRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [COMPANY_ADMIN, MANAGER, EMPLOYEE]
+
+    ApproverUpdateRequest:
+      type: object
+      required: [approverId]
+      properties:
+        approverId:
+          type: integer
+          format: int64
+
+    # ─── 共通エラー ───
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        timestamp:
+          type: string
+          format: date-time
